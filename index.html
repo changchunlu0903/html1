@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的公共网页板</title>
+    <script src="//cdn.jsdelivr.net/npm/leancloud-storage@4.15.0/dist/av-min.js"></script>
+    <style>
+        body { margin: 0; display: flex; flex-direction: column; height: 100vh; background: #f0f2f5; font-family: sans-serif; }
+        .toolbar { padding: 10px; background: #2c3e50; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .status { font-size: 12px; color: #bbb; margin-left: 10px; }
+        
+        button { border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-run { background: #27ae60; color: white; }
+        .btn-save { background: #f39c12; color: white; margin-left: 5px; }
+        
+        .container { flex: 1; display: flex; flex-direction: column; }
+        .editor { flex: 1; border: none; padding: 15px; background: #34495e; color: #ecf0f1; resize: none; font-family: monospace; font-size: 14px; outline: none; }
+        .preview { flex: 1; border: none; background: white; border-top: 5px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <div>
+        <strong>MyWeb</strong>
+        <span class="status" id="status">连接中...</span>
+    </div>
+    <div>
+        <button class="btn-run" onclick="run()">▶ 预览</button>
+        <button class="btn-save" id="btnSave" onclick="saveToCloud()">☁️ 发布</button>
+    </div>
+</div>
+
+<div class="container">
+    <textarea class="editor" id="code" placeholder="加载中..."><h1>🚀 正在读取云端数据...</h1></textarea>
+    <iframe class="preview" id="preview"></iframe>
+</div>
+
+<script>
+    // ===========================================
+    // 👇👇👇 这里必须填，否则无法保存！ 👇👇👇
+    const APP_ID = '1KupPpLr4zZjmLM8nUl7lU2N-gzGzoHsz'; 
+    const APP_KEY = 'VFV62nD0uFSKtarSw5Zu8Ke4';
+    // ===========================================
+
+    const codeEl = document.getElementById('code');
+    const iframe = document.getElementById('preview');
+    const statusEl = document.getElementById('status');
+
+    // 1. 初始化云端数据库
+    AV.init({ appId: APP_ID, appKey: APP_KEY, serverURL: "https://leancloud.cn" });
+
+    // 2. 网页一打开，就去云端拉取最新的代码
+    window.onload = async function() {
+        try {
+            const query = new AV.Query('HtmlCode');
+            query.descending('createdAt'); // 找最新的
+            const latest = await query.first();
+            
+            if (latest) {
+                codeEl.value = latest.get('content');
+                statusEl.innerText = "✅ 已同步最新版";
+            } else {
+                codeEl.value = "<h1>👋 你好！</h1><p>这里是公共空间，任何人修改并发布，大家都能看到。</p>";
+                statusEl.innerText = "暂无历史数据";
+            }
+            run(); // 运行一次
+        } catch (e) {
+            statusEl.innerText = "连接失败，请检查ID";
+            // 如果报错 serverURL，对于免费版 LeanCloud，你可以暂时忽略或按提示绑定域名
+            // 或者直接用 codeEl.value 做离线编辑
+        }
+    };
+
+    function run() {
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open(); doc.write(codeEl.value); doc.close();
+    }
+
+    // 3. 保存代码到云端
+    async function saveToCloud() {
+        const val = codeEl.value;
+        const btn = document.getElementById('btnSave');
+        
+        btn.innerText = "⏳...";
+        btn.disabled = true;
+
+        try {
+            // 创建一个新记录
+            const TestObject = AV.Object.extend('HtmlCode');
+            const testObject = new TestObject();
+            testObject.set('content', val);
+            await testObject.save();
+            
+            statusEl.innerText = "✅ 发布成功！朋友刷新网页即可看到";
+            alert("发布成功！\n\n你的朋友只要刷新这个网页，就能看到你刚才写的内容了。");
+        } catch (error) {
+            alert("保存失败：" + error.message);
+        } finally {
+            btn.innerText = "☁️ 发布";
+            btn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
